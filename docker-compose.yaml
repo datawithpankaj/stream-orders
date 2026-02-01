@@ -1,0 +1,60 @@
+version: '3.8' # Docker Compose file format version
+
+services:
+  kafka:
+    image: confluentinc/cp-kafka:7.8.3 # Official Confluent Kafka image (includes KRaft support)
+    container_name: kafka # Sets a fixed name to easily identify the container
+    ports:
+      - "9092:9092" # Exposes port 9092 (Host:Container) for client connections
+
+    environment:
+      # --- KRAFT MODE SETTINGS ---
+      # Enables KRaft mode (Kafka Raft Metadata) to run without ZooKeeper
+      KAFKA_KRAFT_MODE: 'true'
+
+      # --- IDENTITY ---
+      # A unique cluster ID (required for KRaft). You can generate one using `kafka-storage random-uuid`
+      CLUSTER_ID: '1L6g7nGhU-eAKfL--X25wo'
+      # The unique ID for this specific broker node within the cluster
+      KAFKA_NODE_ID: 1
+
+      # --- ROLES & CONSENSUS ---
+      # Defines the roles this node plays:
+      # 'broker': Handles data production and consumption
+      # 'controller': Manages cluster metadata (replacing ZooKeeper)
+      KAFKA_PROCESS_ROLES: broker,controller
+
+      # Defines the voters for the consensus algorithm (format: node_id@host:port)
+      # Since we have 1 node, it votes for itself
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+
+      # --- REPLICATION ---
+      # Sets the replication factor for the internal __consumer_offsets topic.
+      # Must be 1 for a single-node cluster (default is usually 3, which would fail here)
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+      # --- NETWORKING ---
+      # Defines the listener protocols and ports:
+      # PLAINTEXT: Used for client communication (0.0.0.0:9092)
+      # CONTROLLER: Used for internal KRaft controller communication (0.0.0.0:9093)
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+
+      # The address clients (outside the container) use to connect.
+      # 'localhost:9092' tells your local Python scripts to connect here.
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+
+      # Specifies which listener name is used for the controller plane
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+
+      # --- LOGS ---
+      # Directory where Kafka stores its log data files
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+
+    volumes:
+      # Mounts a named volume to persist Kafka data.
+      # This ensures data isn't lost when the container is stopped or removed.
+      - kafka_kraft:/var/lib/kafka/data
+
+# Define the named volume
+volumes:
+  kafka_kraft:
